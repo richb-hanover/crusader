@@ -6,6 +6,9 @@ on:
 
 env:
   CARGO_INCREMENTAL: 0
+  # Oldest macOS the macOS binaries support; keep in step with
+  # LSMinimumSystemVersion in packaging/macos/Info.plist.
+  MACOSX_DEPLOYMENT_TARGET: "11.0"
 
 jobs:
   create-release:
@@ -151,6 +154,35 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload "${{ github.ref_name }}" "$ASSET" --repo "${{ github.repository }}"
+
+  release-macos-universal:
+    name: macOS universal app
+    needs: create-release
+    runs-on: macos-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+
+      - name: Build ARM
+        run: cargo build --target aarch64-apple-darwin --release
+        working-directory: src
+
+      - name: Build X86
+        run: cargo build --target x86_64-apple-darwin --release
+        working-directory: src
+
+      - name: Package universal app and disk image
+        run: packaging/macos/make-universal.sh dist "${{ github.ref_name }}"
+
+      - name: Upload disk image
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.ref_name }}" dist/Crusader-macOS-Universal.dmg --repo "${{ github.repository }}"
 
   release-android-assets:
     name: Android APK
