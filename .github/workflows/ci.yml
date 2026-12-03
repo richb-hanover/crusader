@@ -4,6 +4,8 @@ on:
   push:
     branches: [master]
   pull_request:
+  # Allows running CI by hand on any branch from the Actions tab
+  workflow_dispatch:
 
 env:
   CARGO_INCREMENTAL: 0
